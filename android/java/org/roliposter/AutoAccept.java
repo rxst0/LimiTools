@@ -82,6 +82,12 @@ public class AutoAccept {
             if (!"Open".equalsIgnoreCase(s.status) && !s.status.isEmpty()) fails.add("trade is no longer open");
             if (s.unknown > 0) fails.add(s.unknown + " item(s) you'd get aren't on Rolimons");
             if (r.optBoolean("block_projected", true) && s.projected > 0) fails.add("includes a projected item");
+            if (r.optBoolean("block_hyped", false) && s.hyped > 0) fails.add("includes a hyped item");
+            int minDemand = r.optInt("min_demand", -1);
+            if (minDemand >= 0 && s.lowestDemand < minDemand) {
+                fails.add("an item you'd get has " + demandLabel(s.lowestDemand) + " demand (you want at least "
+                        + demandLabel(minDemand) + ")");
+            }
             check(fails, r, "min_value_gain", "value", TradeValue.Summary.gain(s.giveValue, s.getValue));
             check(fails, r, "min_rap_gain", "RAP", TradeValue.Summary.gain(s.giveRap, s.getRap));
             check(fails, r, "min_price_gain", "price", TradeValue.Summary.gain(s.givePrice, s.getPrice));
@@ -109,6 +115,12 @@ public class AutoAccept {
         }
         log(context, tradeId, partner, s, live, pass, accepted, line);
         return new Decision(pass, accepted, line);
+    }
+
+    private static final String[] DEMAND = {"terrible", "low", "normal", "high", "amazing"};
+
+    static String demandLabel(int demand) {
+        return demand >= 0 && demand < DEMAND.length ? DEMAND[demand] : "unassigned";
     }
 
     private static void check(List<String> fails, JSONObject r, String key, String label, Double gain) {

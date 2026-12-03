@@ -82,3 +82,16 @@ def test_match_log_round_trip_and_auto_send_limits(tmp_path):
     assert match_from_dict(again.entries[1]["match"]).give == [2] and again.entries[1]["trade_id"] == 555
     assert again.auto_sends_today(now=2000) == 1 and again.auto_sends_today(now=1000 + 86400) == 0
     assert again.sent_to_recently(50, now=2000) and not again.sent_to_recently(60, now=2000)
+
+
+def test_auto_accept_min_demand_setting():
+    from roliposter.config import config_from_dict
+    from dataclasses import asdict
+    cfg = Config()
+    cfg.auto_accept.min_demand, cfg.auto_accept.block_hyped = 2, True
+    again = config_from_dict(asdict(cfg)).auto_accept
+    assert again.min_demand == 2 and again.block_hyped
+    assert not Config().auto_accept.block_hyped                       # off unless you turn it on
+    assert Config().auto_accept.min_demand == -1                     # default: any demand
+    cfg.auto_accept.min_demand = 7
+    assert any("minimum demand" in e for e in validate_config(cfg))

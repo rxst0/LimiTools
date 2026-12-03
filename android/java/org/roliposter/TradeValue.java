@@ -31,7 +31,7 @@ public class TradeValue {
     private static final double ROBUX_AFTER_TAX = 0.7;
     private static final int MAX_PRICE_RATIO = 3;
 
-    private static Map<Long, long[]> items;   // asset ID -> {value (or RAP), rap, projected 0/1}
+    private static Map<Long, long[]> items;   // asset ID -> {value (or RAP), rap, projected 0/1, demand -1..4, hyped 0/1}
     private static Map<Long, Long> prices;    // asset ID -> cheapest listing now
     private static long itemsAt = 0, pricesAt = 0;
 
@@ -40,8 +40,11 @@ public class TradeValue {
         public final String status;
         public final long giveValue, getValue, giveRap, getRap, givePrice, getPrice;
         public final int projected, unknown;  // items you'd get that are projected / not on Rolimons
+        public final int lowestDemand;        // lowest Rolimons demand among items you'd get (-1 unassigned, 9 none)
+        public final int hyped;               // items you'd get that Rolimons marks as hyped
 
-        Summary(String status, long[] give, long[] get, long giveRobux, long getRobux, int projected, int unknown) {
+        Summary(String status, long[] give, long[] get, long giveRobux, long getRobux, int projected, int unknown,
+                int lowestDemand, int hyped) {
             this.status = status;
             long got = Math.round(getRobux * ROBUX_AFTER_TAX);
             giveValue = give[0] + giveRobux;
@@ -52,6 +55,8 @@ public class TradeValue {
             getPrice = get[2] < 0 ? -1 : get[2] + got;
             this.projected = projected;
             this.unknown = unknown;
+            this.lowestDemand = lowestDemand;
+            this.hyped = hyped;
         }
 
         /** Percent gain, or null when it can't be worked out (nothing given, or a price is unknown). */
@@ -93,15 +98,16 @@ public class TradeValue {
             JSONObject mine = aIsPartner ? b : a, theirs = aIsPartner ? a : b;
             long[] give = side(mine, known, listed), get = side(theirs, known, listed);
             return new Summary(trade.optString("status", ""), give, get, mine.optLong("robux"), theirs.optLong("robux"),
-                    (int) get[3], (int) get[4]);
+                    (int) get[3], (int) get[4], (int) get[5], (int) get[6]);
         } catch (Throwable e) {
             return null;
         }
     }
 
-    /** {value, rap, price (-1 if any item has no realistic price), projected items, unknown items}. */
+    /** {value, rap, price (-1 if any item has no realistic price), projected items, unknown items,
+     *  lowest demand (-1 unassigned or not on Rolimons, 9 when there are no items), hyped items}. */
     private static long[] side(JSONObject offer, Map<Long, long[]> known, Map<Long, Long> listed) {
-        long value = 0, rap = 0, price = 0, projected = 0, unknown = 0;
+        long value = 0, rap = 0, price = 0, projected = 0, unknown = 0, lowestDemand = 9, hyped = 0;
         JSONArray list = offer.optJSONArray("items");
         for (int i = 0; list != null && i < list.length(); i++) {
             JSONObject item = list.optJSONObject(i);
@@ -111,6 +117,7 @@ public class TradeValue {
             long[] info = known.get(id);
             if (info == null) {
                 unknown++;
+                lowestDemand = -1;
                 long fallback = item.optLong("recentAveragePrice");
                 value += fallback;
                 rap += fallback;
@@ -120,12 +127,14 @@ public class TradeValue {
             value += info[0];
             rap += info[1];
             projected += info[2];
+            lowestDemand = Math.min(lowestDemand, info.length > 3 ? info[3] : -1);
+            if (info.length > 4) hyped += info[4];
             Long p = listed == null ? null : listed.get(id);
             long reference = Math.max(info[0], info[1]);
             if (p == null || p <= 0 || reference <= 0 || p > reference * MAX_PRICE_RATIO) price = -1;
             else if (price >= 0) price += p;
         }
-        return new long[]{value, rap, price, projected, unknown};
+        return new long[]{value, rap, price, projected, unknown, lowestDemand, hyped};
     }
 
     private static synchronized Map<Long, long[]> items() {
@@ -138,8 +147,9 @@ public class TradeValue {
             for (Iterator<String> it = all.keys(); it.hasNext(); ) {
                 String key = it.next();
                 JSONArray row = all.optJSONArray(key);
-                if (row == null || row.length() < 8) continue;
-                parsed.put(Long.parseLong(key), new long[]{row.optLong(4), row.optLong(2), row.optInt(7) == 1 ? 1 : 0});
+                if (row == null || row.length() < 9) continue;
+                parsed.put(Long.parseLong(key), new long[]{row.optLong(4), row.optLong(2), row.optInt(7) == 1 ? 1 : 0,
+                        row.optInt(5, -1), row.optInt(8) == 1 ? 1 : 0});
             }
             items = parsed;
             itemsAt = System.currentTimeMillis();

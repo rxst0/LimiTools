@@ -780,7 +780,16 @@ class AutoScreen(Screen):
                                ("aa_price", aa.min_price_gain)):
             ids[field_id].text = "" if gain is None else f"{gain:g}"
         ids.aa_projected.active = aa.block_projected
+        ids.aa_hyped.active = aa.block_hyped
+        self.set_aa_demand(aa.min_demand)
         ids.aa_max.text = str(aa.max_per_day)
+
+    AA_DEMAND = ((-1, "Any"), (1, "Low+"), (2, "Normal+"), (3, "High+"))
+
+    def set_aa_demand(self, demand: int):
+        self._aa_demand = demand if demand in dict(self.AA_DEMAND) else -1
+        for value, _label in self.AA_DEMAND:
+            self.ids[f"aa_demand_{value + 1}"].selected = value == self._aa_demand
 
     def set_aa_mode(self, mode: str):
         self._aa_mode = mode
@@ -815,6 +824,8 @@ class AutoScreen(Screen):
         aa.mode = self._aa_mode
         aa.min_value_gain, aa.min_rap_gain, aa.min_price_gain = gains
         aa.block_projected = ids.aa_projected.active
+        aa.block_hyped = ids.aa_hyped.active
+        aa.min_demand = self._aa_demand
         aa.max_per_day = max_per_day
         if aa.enabled and not c.app.direct_trades:
             return app.notice("Auto-accept", 'Auto-accept needs "Read my trades directly" (Settings) turned on.')

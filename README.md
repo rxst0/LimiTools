@@ -209,6 +209,8 @@ and each *new* received trade is checked against all of them:
 - **Minimum value gain %** (Rolimons value; RAP when an item has none), **minimum RAP gain %** and
   **minimum price gain %** (cheapest copy for sale now). Leave one empty to not check it.
 - **Never accept trades with projected items** (on by default).
+- **Never accept trades with hyped items**: items Rolimons marks as hyped, whose value often drops back (off by default).
+- **Minimum demand of the items you get** (Any, Low+, Normal+ or High+, from Rolimons). With it set, a trade is skipped if any item you would get has lower demand, or no demand rating on Rolimons.
 - **Max auto-accepts per day** (live mode).
 
 Always skipped, whatever the rules say: trades with items Rolimons doesn't track, trades that are no longer

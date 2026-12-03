@@ -51,6 +51,8 @@ class AutoAcceptSettings:
     min_rap_gain: float | None = None       # % gain in RAP
     min_price_gain: float | None = None     # % gain in current best price
     block_projected: bool = True            # never accept when you'd get a projected item
+    min_demand: int = -1                    # every item you'd get at least this Rolimons demand (-1 = any, 0-4)
+    block_hyped: bool = False               # never accept when you'd get an item Rolimons marks as hyped
     max_per_day: int = 5                    # live mode: at most this many auto-accepts a day
 
 
@@ -218,6 +220,8 @@ def config_from_dict(data: dict) -> Config:
                 min_rap_gain=_optional_float(aa.get("min_rap_gain")),
                 min_price_gain=_optional_float(aa.get("min_price_gain")),
                 block_projected=bool(aa.get("block_projected", True)),
+                min_demand=int(aa.get("min_demand", -1)),
+                block_hyped=bool(aa.get("block_hyped", False)),
                 max_per_day=int(aa.get("max_per_day", 5)),
             ),
             ai=AiSettings(enabled=bool(ai.get("enabled", False)), provider=str(ai.get("provider", "claude")).lower(),
@@ -292,6 +296,8 @@ def validate_config(cfg: Config) -> list[str]:
     for label, gain in (("value", aa.min_value_gain), ("RAP", aa.min_rap_gain), ("price", aa.min_price_gain)):
         if gain is not None and not -100 <= gain <= 1000:
             errors.append(f"Auto-accept minimum {label} gain must be between -100% and 1000%.")
+    if not -1 <= aa.min_demand <= 4:
+        errors.append("Auto-accept minimum demand must be between -1 (any) and 4.")
     if aa.enabled and aa.min_value_gain is None and aa.min_rap_gain is None and aa.min_price_gain is None:
         errors.append("Auto-accept needs at least one minimum gain (value, RAP or price).")
     if cfg.app.check_minutes not in CHECK_SPEEDS:

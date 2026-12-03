@@ -1451,6 +1451,31 @@
                     SettingRow:
                         id: aa_projected
                         text: 'Never accept trades with projected items'
+                    SettingRow:
+                        id: aa_hyped
+                        text: 'Never accept trades with hyped items (their value often drops back)'
+                    FieldLabel:
+                        text: 'MINIMUM DEMAND OF THE ITEMS YOU GET'
+                    BoxLayout:
+                        size_hint_y: None
+                        height: dp(40)
+                        spacing: dp(8)
+                        Chip:
+                            id: aa_demand_0
+                            text: 'Any'
+                            on_release: root.set_aa_demand(-1)
+                        Chip:
+                            id: aa_demand_2
+                            text: 'Low+'
+                            on_release: root.set_aa_demand(1)
+                        Chip:
+                            id: aa_demand_3
+                            text: 'Normal+'
+                            on_release: root.set_aa_demand(2)
+                        Chip:
+                            id: aa_demand_4
+                            text: 'High+'
+                            on_release: root.set_aa_demand(3)
                     FieldLabel:
                         text: 'MAX AUTO-ACCEPTS PER DAY (LIVE)'
                     Field:
