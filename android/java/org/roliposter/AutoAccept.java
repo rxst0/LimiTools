@@ -83,6 +83,9 @@ public class AutoAccept {
             if (s.unknown > 0) fails.add(s.unknown + " item(s) you'd get aren't on Rolimons");
             if (r.optBoolean("block_projected", true) && s.projected > 0) fails.add("includes a projected item");
             if (r.optBoolean("block_hyped", false) && s.hyped > 0) fails.add("includes a hyped item");
+            if (r.optBoolean("block_robux", false) && (s.giveRobux > 0 || s.getRobux > 0)) {
+                fails.add("includes Robux");
+            }
             int minDemand = r.optInt("min_demand", -1);
             if (minDemand >= 0 && s.lowestDemand < minDemand) {
                 fails.add("an item you'd get has " + demandLabel(s.lowestDemand) + " demand (you want at least "

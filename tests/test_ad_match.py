@@ -88,10 +88,10 @@ def test_auto_accept_min_demand_setting():
     from roliposter.config import config_from_dict
     from dataclasses import asdict
     cfg = Config()
-    cfg.auto_accept.min_demand, cfg.auto_accept.block_hyped = 2, True
+    cfg.auto_accept.min_demand, cfg.auto_accept.block_hyped, cfg.auto_accept.block_robux = 2, True, True
     again = config_from_dict(asdict(cfg)).auto_accept
-    assert again.min_demand == 2 and again.block_hyped
-    assert not Config().auto_accept.block_hyped                       # off unless you turn it on
+    assert again.min_demand == 2 and again.block_hyped and again.block_robux
+    assert not Config().auto_accept.block_hyped and not Config().auto_accept.block_robux  # off by default
     assert Config().auto_accept.min_demand == -1                     # default: any demand
     cfg.auto_accept.min_demand = 7
     assert any("minimum demand" in e for e in validate_config(cfg))

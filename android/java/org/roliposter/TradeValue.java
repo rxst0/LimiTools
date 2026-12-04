@@ -42,6 +42,7 @@ public class TradeValue {
         public final int projected, unknown;  // items you'd get that are projected / not on Rolimons
         public final int lowestDemand;        // lowest Rolimons demand among items you'd get (-1 unassigned, 9 none)
         public final int hyped;               // items you'd get that Rolimons marks as hyped
+        public final long giveRobux, getRobux; // Robux on each side, as offered (before Roblox's fee)
 
         Summary(String status, long[] give, long[] get, long giveRobux, long getRobux, int projected, int unknown,
                 int lowestDemand, int hyped) {
@@ -57,6 +58,8 @@ public class TradeValue {
             this.unknown = unknown;
             this.lowestDemand = lowestDemand;
             this.hyped = hyped;
+            this.giveRobux = giveRobux;
+            this.getRobux = getRobux;
         }
 
         /** Percent gain, or null when it can't be worked out (nothing given, or a price is unknown). */

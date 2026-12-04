@@ -53,6 +53,7 @@ class AutoAcceptSettings:
     block_projected: bool = True            # never accept when you'd get a projected item
     min_demand: int = -1                    # every item you'd get at least this Rolimons demand (-1 = any, 0-4)
     block_hyped: bool = False               # never accept when you'd get an item Rolimons marks as hyped
+    block_robux: bool = False               # never accept trades with Robux on either side
     max_per_day: int = 5                    # live mode: at most this many auto-accepts a day
 
 
@@ -222,6 +223,7 @@ def config_from_dict(data: dict) -> Config:
                 block_projected=bool(aa.get("block_projected", True)),
                 min_demand=int(aa.get("min_demand", -1)),
                 block_hyped=bool(aa.get("block_hyped", False)),
+                block_robux=bool(aa.get("block_robux", False)),
                 max_per_day=int(aa.get("max_per_day", 5)),
             ),
             ai=AiSettings(enabled=bool(ai.get("enabled", False)), provider=str(ai.get("provider", "claude")).lower(),

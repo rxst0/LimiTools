@@ -781,6 +781,7 @@ class AutoScreen(Screen):
             ids[field_id].text = "" if gain is None else f"{gain:g}"
         ids.aa_projected.active = aa.block_projected
         ids.aa_hyped.active = aa.block_hyped
+        ids.aa_robux.active = aa.block_robux
         self.set_aa_demand(aa.min_demand)
         ids.aa_max.text = str(aa.max_per_day)
 
@@ -825,6 +826,7 @@ class AutoScreen(Screen):
         aa.min_value_gain, aa.min_rap_gain, aa.min_price_gain = gains
         aa.block_projected = ids.aa_projected.active
         aa.block_hyped = ids.aa_hyped.active
+        aa.block_robux = ids.aa_robux.active
         aa.min_demand = self._aa_demand
         aa.max_per_day = max_per_day
         if aa.enabled and not c.app.direct_trades:
