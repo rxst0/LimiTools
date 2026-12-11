@@ -66,6 +66,19 @@ jobs:
           sudo apt-get install -y --no-install-recommends autoconf automake libtool pkg-config \
             zlib1g-dev libncurses-dev cmake libffi-dev libssl-dev libltdl-dev zip unzip lld
       - run: pip install buildozer==1.6.0 cython setuptools
+      - name: Make buildozer skip pre-release build tools
+        # buildozer 1.6.0 installs the newest build-tools from sdkmanager's list, pre-releases included, and asks
+        # for "38.0.0rc1" when the package is "38.0.0-rc1", which fails on a fresh SDK. Only stable versions here.
+        run: |
+          python - <<'PY'
+          import pathlib, buildozer.targets.android as m
+          p = pathlib.Path(m.__file__)
+          s = p.read_text()
+          old = "            build_tools_versions.append(parse(version))"
+          new = "            if not parse(version).is_prerelease:\n                build_tools_versions.append(parse(version))"
+          assert s.count(old) == 1, "buildozer changed: check the build-tools patch"
+          p.write_text(s.replace(old, new))
+          PY
       - name: Bundle the shared engine into the app
         run: cp -r roliposter assets config.example.json android/
       - uses: actions/cache@v4
