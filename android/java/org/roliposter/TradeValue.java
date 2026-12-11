@@ -24,7 +24,8 @@ import java.util.regex.Pattern;
  * for an hour; the trade's items from RobloxApi ("trade" request, read-only).
  */
 public class TradeValue {
-    private static final String ITEM_DETAILS_URL = "https://www.rolimons.com/itemapi/itemdetails";
+    // v2: the old itemapi address leaves out items that became limited recently (see roliposter/items.py).
+    private static final String ITEM_DETAILS_URL = "https://api.rolimons.com/items/v2/itemdetails";
     private static final String DEALS_URL = "https://www.rolimons.com/deals";
     private static final Pattern DEALS = Pattern.compile("var\\s+item_details\\s*=\\s*(\\{.*?\\})\\s*;", Pattern.DOTALL);
     private static final long CACHE_MS = 60 * 60 * 1000;

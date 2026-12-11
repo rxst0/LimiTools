@@ -328,7 +328,8 @@ Rolimons has no official API for posting ads, so this may break if they change i
 - The cooldown reply hasn't been seen yet, because the app waits out the cooldown itself. It is detected by
   pattern (a message mentioning "cooldown" or "wait"), and the first one is logged verbatim as
   `Rolimons reply (COOLDOWN): ...` in `logs\poster.log`.
-- Owned items: `GET https://inventory.roblox.com/v1/users/{userId}/assets/collectibles` (public; Rolimons' player assets API no longer allows apps).
+- Owned items: `GET https://inventory.roblox.com/v1/users/{userId}/assets/collectibles` (public; Rolimons' player assets API no longer allows apps), plus `GET https://inventory.roblox.com/v1/users/{userId}/items/Asset/{assetId}` for items in your ads that list leaves out.
+- Item values: `GET https://api.rolimons.com/items/v2/itemdetails` (v2: the older address leaves out items that became limited recently).
 
 ## License
 

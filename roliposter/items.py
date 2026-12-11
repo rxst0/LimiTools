@@ -4,7 +4,9 @@ from dataclasses import dataclass
 
 import requests
 
-ITEM_DETAILS_URL = "https://www.rolimons.com/itemapi/itemdetails"
+# v2: the old address (www.rolimons.com/itemapi/itemdetails, same as items/v1) leaves out items that became
+# limited recently, such as Atomic Blue Hairdo (76 items missing in December 2026).
+ITEM_DETAILS_URL = "https://api.rolimons.com/items/v2/itemdetails"
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 DEMAND_LABELS = {-1: "unassigned", 0: "terrible", 1: "low", 2: "normal", 3: "high", 4: "amazing"}
 TREND_LABELS = {-1: "unassigned", 0: "lowering", 1: "unstable", 2: "stable", 3: "raising", 4: "fluctuating"}
@@ -54,7 +56,7 @@ class ItemCatalog:
 
 def parse_item_details(data: dict) -> ItemCatalog:
     # Format: {"success": true, "items": {"<id>": [name, acronym, rap, value, default_value,
-    #           demand, trend, projected, hyped, rare]}}
+    #           demand, trend, projected, hyped, rare, (v2: which list, 1 or 2)]}}
     if not data.get("success") or not isinstance(data.get("items"), dict):
         raise ValueError("Unexpected itemdetails response format")
     items = {}
