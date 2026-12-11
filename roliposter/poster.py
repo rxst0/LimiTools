@@ -378,7 +378,8 @@ class Poster:
         if self.inventory is not None and self.inventory.age_seconds() < INVENTORY_REFRESH_SECONDS:
             return
         try:
-            self.inventory = fetch_inventory(self.session, self.cfg.roblox_user_id)
+            self.inventory = fetch_inventory(self.session, self.cfg.roblox_user_id,
+                                             also_check=[i for ad in self.cfg.ads for i in ad.offer_item_ids])
             if self.inventory.private:
                 log.warning("Your Rolimons inventory is private, so owned items can't be checked.")
         except (requests.RequestException, ValueError) as e:

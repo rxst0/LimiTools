@@ -44,7 +44,7 @@ from roliposter.config import (AD_ALERT_KINDS, CHECK_SPEEDS, MAX_OFFER_ITEMS, MA
                                ConfigError, load_config, save_config, validate_config)
 from roliposter.cookie import (COOKIE_ENV_VAR, clean_cookie, cookie_info, get_cookie,  # noqa: E402
                                load_env_file, looks_like_cookie, save_env_value)
-from roliposter.inventory import fetch_inventory, missing_offer_items, parse_tradable  # noqa: E402
+from roliposter.inventory import fetch_inventory, missing_offer_items, owned_copies, parse_tradable  # noqa: E402
 from roliposter.items import ItemCatalog, fetch_catalog  # noqa: E402
 from roliposter.logsetup import REDACTOR, setup_logging  # noqa: E402
 from roliposter.paths import cache_dir, config_path, env_path, log_dir, state_path  # noqa: E402
@@ -2026,10 +2026,48 @@ class PickerScreen(Screen):
                 row.name += f"  ×{owned[item_id]}"
             row.add_action("Add", lambda i=item_id: self.choose(i), accent=True)
             box.add_widget(row)
-        if not ids:
+        others = []
+        if owned is not None and q:
+            # Roblox's inventory list leaves some limiteds out (e.g. ones that only became limited later):
+            # offer matching items it didn't list, checked one by one when tapped.
+            others = [i.id for i in sorted((i for i in app.catalog.items.values() if i.id not in owned and (
+                q == str(i.id) or q in i.name.lower() or q == i.acronym.lower())), key=lambda i: -i.default_value)][:10]
+            if others:
+                self._note("Not found in your inventory list. Tap Check if you own one.")
+            for item_id in others:
+                row = app.item_row(item_id)
+                row.add_action("Check", lambda i=item_id: self.check_owned(i))
+                box.add_widget(row)
+        if not ids and not others:
             self._note("You don't own a matching item." if owned is not None else "No matching items.")
         self.ids.scroll.scroll_y = 1
-        app.request_thumbs(ids)
+        app.request_thumbs(ids + others)
+
+    def check_owned(self, item_id: int):
+        """Asks Roblox whether you own this item; adds it if you do."""
+        app = App.get_running_app()
+        user_id = app.cfg.roblox_user_id
+        app.toast("Checking with Roblox...")
+
+        def work():
+            try:
+                copies = owned_copies(requests.Session(), user_id, item_id)
+            except Exception as e:
+                log.warning("Ownership check failed: %s", e)
+                copies = -1
+            self._checked_owned(item_id, copies)
+        threading.Thread(target=work, daemon=True).start()
+
+    @mainthread
+    def _checked_owned(self, item_id: int, copies: int):
+        app = App.get_running_app()
+        if copies > 0 and app.inventory is not None:
+            app.inventory.counts[item_id] = max(copies, app.inventory.counts.get(item_id, 0))
+            self.choose(item_id)
+        elif copies == 0:
+            app.notice("Not in your inventory", "Roblox says you don't own this item (or your inventory is private).")
+        else:
+            app.notice("Couldn't check", "Couldn't reach Roblox. Check your internet and try again.")
 
     def choose(self, item_id: int):
         app = App.get_running_app()
@@ -2751,7 +2789,9 @@ class RoliApp(App):
     def _load_inventory(self):
         if self.cfg.roblox_user_id > 0:
             try:
-                self._inventory_ready(fetch_inventory(requests.Session(), self.cfg.roblox_user_id))
+                ad_items = [i for ad in self.cfg.ads for i in ad.offer_item_ids]
+                self._inventory_ready(fetch_inventory(requests.Session(), self.cfg.roblox_user_id,
+                                                      also_check=ad_items))
             except Exception:
                 pass
 
@@ -2813,12 +2853,19 @@ class RoliApp(App):
             self._untracked_ready(None)
             return
         items = parse_tradable(pages) if pages else None
-        self._untracked_ready(None if items is None else
-                              [t for t in items if not (catalog and catalog.get(t.asset_id))])
+        self._untracked_ready(None if items is None else [t for t in items if not catalog.get(t.asset_id)],
+                              [] if items is None else [t for t in items if catalog.get(t.asset_id)])
 
     @mainthread
-    def _untracked_ready(self, items):
+    def _untracked_ready(self, items, tracked=()):
         self.untracked_items = items
+        # Tracked items that Roblox's public inventory list left out (e.g. ones that only became limited later).
+        if tracked and self.inventory is not None and not self.inventory.private:
+            for t in tracked:
+                if t.copies > self.inventory.counts.get(t.asset_id, 0):
+                    self.inventory.counts[t.asset_id] = t.copies
+                    if t.on_hold:
+                        self.inventory.on_hold[t.asset_id] = t.on_hold
         if self.sm.current == "items":
             self.sm.get_screen("items").refresh()
 

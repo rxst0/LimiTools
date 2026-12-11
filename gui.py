@@ -1200,7 +1200,8 @@ class App(tk.Tk):
 
         def work():
             try:
-                self.events.put(("inventory", (uid, fetch_inventory(requests.Session(), uid))))
+                ad_items = [i for ad in self.cfg.ads for i in ad.offer_item_ids]
+                self.events.put(("inventory", (uid, fetch_inventory(requests.Session(), uid, also_check=ad_items))))
             except (requests.RequestException, ValueError) as e:
                 log.warning("Couldn't load your inventory from Rolimons (%s).", type(e).__name__)
         threading.Thread(target=work, daemon=True).start()

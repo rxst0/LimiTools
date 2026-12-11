@@ -13,6 +13,8 @@ from .items import USER_AGENT
 
 COLLECTIBLES_URL = "https://inventory.roblox.com/v1/users/{}/assets/collectibles"
 MAX_PAGES = 60  # 100 copies a page
+OWNED_URL = "https://inventory.roblox.com/v1/users/{}/items/Asset/{}"
+MAX_CHECKS = 25  # items confirmed one by one per inventory load
 
 
 @dataclass
@@ -41,8 +43,23 @@ def parse_collectibles(pages: list[dict]) -> Inventory:
     return Inventory(dict(counts), dict(on_hold))
 
 
-def fetch_inventory(session: requests.Session, user_id: int, timeout: float = 20) -> Inventory:
-    """All of a player's limiteds. A private inventory comes back as Inventory(private=True)."""
+def owned_copies(session: requests.Session, user_id: int, asset_id: int, timeout: float = 15) -> int:
+    """How many copies of one item a player has, from Roblox's per-item inventory check. It finds limiteds
+    that the collectibles list leaves out (e.g. items that only became limited later)."""
+    resp = session.get(OWNED_URL.format(int(user_id), int(asset_id)), headers={"User-Agent": USER_AGENT},
+                       timeout=timeout)
+    if resp.status_code == 403:
+        return 0
+    resp.raise_for_status()
+    return len(resp.json().get("data") or [])
+
+
+def fetch_inventory(session: requests.Session, user_id: int, timeout: float = 20,
+                    also_check=()) -> Inventory:
+    """All of a player's limiteds. A private inventory comes back as Inventory(private=True).
+
+    also_check: item IDs to confirm one by one if the collectibles list misses them (the items in your ads),
+    so an ad isn't skipped for an item Roblox's list leaves out."""
     pages, cursor = [], ""
     for _ in range(MAX_PAGES):
         params = {"limit": 100, "sortOrder": "Asc"}
@@ -62,7 +79,15 @@ def fetch_inventory(session: requests.Session, user_id: int, timeout: float = 20
         cursor = page.get("nextPageCursor") or ""
         if not cursor:
             break
-    return parse_collectibles(pages)
+    inventory = parse_collectibles(pages)
+    for asset_id in sorted({int(i) for i in also_check} - set(inventory.counts))[:MAX_CHECKS]:
+        try:
+            copies = owned_copies(session, user_id, asset_id, timeout)
+        except (requests.RequestException, ValueError):
+            continue
+        if copies:
+            inventory.counts[asset_id] = copies
+    return inventory
 
 
 def missing_offer_items(ad: Ad, inventory: Inventory | None) -> list[int]:
