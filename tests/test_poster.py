@@ -52,8 +52,8 @@ def test_all_rejected_stops(cfg, catalog):
 
 def test_unowned_items_are_skipped(cfg, catalog):
     cfg.skip_unowned_items = True
-    owned = {"success": True, "playerAssets": {"2": [1], "4": [2]}, "holds": []}  # item 1 not owned
-    p = make_poster(cfg, catalog, gets={"playerassets": owned}, stop_after_posts=2)
+    owned = {"data": [{"assetId": 2, "isOnHold": False}, {"assetId": 4, "isOnHold": False}]}  # item 1 not owned
+    p = make_poster(cfg, catalog, gets={"assets/collectibles": owned}, stop_after_posts=2)
     p.run()
     assert [b["offer_item_ids"] for b in p.session.posted] == [[2], [4]]
     assert p.unavailable == {"A": [1]}

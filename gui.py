@@ -409,7 +409,7 @@ class AdEditor(Dialog):
             tree.delete(*tree.get_children())
             for n, item_id in enumerate(ids):
                 self._insert_item(tree, item_id, n, warn=check and item_id in missing)
-        self.owned_hint.config(text="⚠ Highlighted items aren't in your Rolimons inventory, so this ad "
+        self.owned_hint.config(text="⚠ Highlighted items aren't in your Roblox inventory, so this ad "
                                     "will be skipped." if missing else "")
         if self.app.catalog:
             av = evaluate_ad(self.ad, self.app.catalog)

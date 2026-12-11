@@ -27,6 +27,7 @@ public class RobloxApi {
     private static final Pattern LIST_KIND = Pattern.compile("^(inbound|outbound|completed|inactive)$");
     private static final Pattern TRADE_ID = Pattern.compile("^[0-9]{1,20}$");
     private static final Pattern CURSOR = Pattern.compile("^[A-Za-z0-9_=-]{0,500}$");
+    private static final Pattern WIDE_CURSOR = Pattern.compile("^[A-Za-z0-9_=+/.:-]{0,1000}$");
     private static final int MAX_BODY = 2 * 1024 * 1024;
 
     /** kind "list" (arg: inbound/outbound/completed/inactive, optional cursor) or "trade" (arg: trade ID). */
@@ -55,6 +56,15 @@ public class RobloxApi {
         }
         if ("follower_count".equals(kind) && TRADE_ID.matcher(arg).matches()) {
             return "https://friends.roblox.com/v1/users/" + arg + "/followers/count";
+        }
+        // Your own tradable items (Items tab: limiteds Rolimons doesn't track). arg: a Roblox user ID.
+        if ("tradable".equals(kind) && TRADE_ID.matcher(arg).matches() && WIDE_CURSOR.matcher(cursor).matches()) {
+            try {
+                return "https://trades.roblox.com/v2/users/" + arg + "/tradableItems?limit=50&sortBy=CreationTime"
+                        + (cursor.isEmpty() ? "" : "&cursor=" + java.net.URLEncoder.encode(cursor, "UTF-8"));
+            } catch (Exception e) {
+                return null;
+            }
         }
         if ("user".equals(kind) && TRADE_ID.matcher(arg).matches()) {
             return "https://users.roblox.com/v1/users/" + arg;

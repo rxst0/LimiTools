@@ -33,7 +33,7 @@ def test_python_never_reads_the_roblox_sign_in():
 
 def test_python_only_uses_the_allowed_roblox_requests():
     kinds = set(re.findall(r'RobloxDirect\.fetch\(\s*"([a-z]+)"', _source()))
-    assert kinds <= {"list", "trade"}, kinds
+    assert kinds <= {"list", "trade", "tradable"}, kinds
 
 
 def _defs_calling(path: Path, call: str) -> list[str]:

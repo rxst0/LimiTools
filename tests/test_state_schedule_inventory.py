@@ -2,7 +2,7 @@ import time
 from datetime import datetime
 
 from roliposter.config import Ad, PostingHours
-from roliposter.inventory import Inventory, missing_offer_items, parse_player_assets
+from roliposter.inventory import Inventory, missing_offer_items, parse_collectibles
 from roliposter.schedule import seconds_until_allowed
 from roliposter.state import MAX_ATTEMPTS, PostHistory
 from roliposter.updates import is_newer
@@ -43,8 +43,9 @@ def test_posting_hours_disabled():
 
 
 def test_inventory_parsing_and_missing_items():
-    inv = parse_player_assets({"success": True, "playerPrivacyEnabled": False,
-                               "playerAssets": {"1": [11, 12], "2": [21]}, "holds": [12]})
+    inv = parse_collectibles([{"data": [{"userAssetId": 11, "assetId": 1, "isOnHold": False},
+                                        {"userAssetId": 12, "assetId": 1, "isOnHold": True}]},
+                              {"data": [{"userAssetId": 21, "assetId": 2, "isOnHold": False}]}])
     assert inv.counts == {1: 2, 2: 1} and inv.on_hold == {1: 1}
     assert missing_offer_items(Ad("x", [1, 1, 2]), inv) == []
     assert missing_offer_items(Ad("x", [2, 2, 3]), inv) == [2, 3]
@@ -59,3 +60,16 @@ def test_version_compare():
     assert is_newer("v1.10.0", "1.9.9")
     assert not is_newer("v1.2.0", "1.2.0")
     assert not is_newer("1.1.9", "1.2.0")
+
+
+def test_tradable_items_merge_copies_and_holds():
+    from roliposter.inventory import parse_tradable
+    pages = [{"items": [{"itemTarget": {"itemType": "Asset", "targetId": "16972690019"}, "itemName": "Atomic Blue Hairdo",
+                         "recentAveragePrice": 3100, "instances": [{"collectibleItemInstanceId": "a", "isOnHold": False},
+                                                                   {"collectibleItemInstanceId": "b", "isOnHold": True}]}]},
+             {"items": [{"itemTarget": {"targetId": "19027209"}, "itemName": "Hat", "recentAveragePrice": 5695,
+                         "instances": [{"collectibleItemInstanceId": "c"}]},
+                        {"itemTarget": {"targetId": "bad"}, "itemName": "x"}]}]
+    items = parse_tradable(pages)
+    assert [(t.asset_id, t.copies, t.on_hold) for t in items] == [(19027209, 1, 0), (16972690019, 2, 1)]
+    assert items[1].name == "Atomic Blue Hairdo" and items[1].roblox_price == 3100

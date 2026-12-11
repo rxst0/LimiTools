@@ -132,7 +132,8 @@ How it works, and what changes:
   `GET trades.roblox.com/v1/trades/{inbound|outbound|completed|inactive}` and
   `GET trades.roblox.com/v2/trades/{id}`, and for notable-account alerts `GET friends.roblox.com/v1/my/friends/requests`,
   `GET friends.roblox.com/v1/users/{id}/followers`, `GET friends.roblox.com/v1/users/{id}/followers/count` and
-  `GET users.roblox.com/v1/users/{id}`. Accepting is `POST trades.roblox.com/v1/trades/{id}/accept`, made only
+  `GET users.roblox.com/v1/users/{id}`, and for the Items tab `GET trades.roblox.com/v2/users/{id}/tradableItems`
+  (your limiteds that Rolimons doesn't track). Accepting is `POST trades.roblox.com/v1/trades/{id}/accept`, made only
   by the auto-accept code, in live mode, after a trade passed your rules. Sending a trade (`TradeSender`) reads
   `GET users.roblox.com/v1/users/authenticated`, `GET trades.roblox.com/v2/users/{id}/can-trade-with` and
   `GET trades.roblox.com/v2/users/{id}/tradableItems` (to find the exact copies), then makes
@@ -234,7 +235,7 @@ Be aware:
 | Ad order | Post ads in order, or pick randomly (never the same ad twice in a row) |
 | Extra random delay | Seconds added after each 15-minute cooldown so timing isn't robotic |
 | Max ads per 24 hours | Safety cap (default 55) |
-| Skip ads offering items I don't own | Checks your Rolimons inventory before posting |
+| Skip ads offering items I don't own | Checks your Roblox inventory before posting |
 | Only post during these hours | For example 09:00–23:00, or overnight like 18:00–02:00 |
 | Warn when an ad overpays / Don't post ads that overpay | Value checks using Rolimons values |
 | Smart pick | Posts ads that offer high-demand items more often |
@@ -327,7 +328,7 @@ Rolimons has no official API for posting ads, so this may break if they change i
 - The cooldown reply hasn't been seen yet, because the app waits out the cooldown itself. It is detected by
   pattern (a message mentioning "cooldown" or "wait"), and the first one is logged verbatim as
   `Rolimons reply (COOLDOWN): ...` in `logs\poster.log`.
-- Owned items: `GET https://api.rolimons.com/players/v1/playerassets/{userId}` (public).
+- Owned items: `GET https://inventory.roblox.com/v1/users/{userId}/assets/collectibles` (public; Rolimons' player assets API no longer allows apps).
 
 ## License
 

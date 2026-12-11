@@ -44,7 +44,7 @@ from roliposter.config import (AD_ALERT_KINDS, CHECK_SPEEDS, MAX_OFFER_ITEMS, MA
                                ConfigError, load_config, save_config, validate_config)
 from roliposter.cookie import (COOKIE_ENV_VAR, clean_cookie, cookie_info, get_cookie,  # noqa: E402
                                load_env_file, looks_like_cookie, save_env_value)
-from roliposter.inventory import fetch_inventory, missing_offer_items  # noqa: E402
+from roliposter.inventory import fetch_inventory, missing_offer_items, parse_tradable  # noqa: E402
 from roliposter.items import ItemCatalog, fetch_catalog  # noqa: E402
 from roliposter.logsetup import REDACTOR, setup_logging  # noqa: E402
 from roliposter.paths import cache_dir, config_path, env_path, log_dir, state_path  # noqa: E402
@@ -85,7 +85,7 @@ Tap "Start posting". One ad goes out about every 15 minutes (Rolimons' cooldown)
 The Trades tab shows Roblox's trades page. Sign in to Roblox there the first time. It is view-only: accepting, declining, countering and sending are blocked inside the app. Respond on roblox.com or in the Roblox app. Settings > "Sign out of Roblox" signs you out.
 
 [b]Items[/b]
-The Items tab shows the limiteds in your Rolimons inventory, their total value and RAP (robux), and a chart of your value over the last day, month, 6 months or year (from your Rolimons player page). When you make an ad, "Add item you offer" lists only items you own.
+The Items tab shows the limiteds in your Roblox inventory that Rolimons tracks, their total value and RAP (robux), and a chart of your value over the last day, month, 6 months or year (from your Rolimons player page). When you make an ad, "Add item you offer" lists only items you own.
 
 [b]Read my trades directly (optional)[/b]
 Turn this on in Settings to see your trades as a list in the app (received, sent, completed, inactive) with item pictures and Rolimons values, sorted newest first or by best or worst deal, and to get alerts for new and accepted trades even when the app is closed. To do this, the app keeps an encrypted copy of your Roblox sign-in (.ROBLOSECURITY) on this phone and uses it only for your trades. It's never sent anywhere except Roblox. It never declines or counters trades; it sends one only when you tap Send on a trade ad match and confirm (or with live auto-send on), and accepts trades only with live auto-accept on. Turning the option off deletes the copy.
@@ -1004,7 +1004,7 @@ def short_number(n: int) -> str:
 
 
 class ItemsScreen(Screen):
-    """What you own on Roblox (your Rolimons inventory), what it's worth, and value, RAP and price over time."""
+    """What you own on Roblox (your Roblox inventory), what it's worth, and value, RAP and price over time."""
     value_text = StringProperty("")
     rap_text = StringProperty("")
     price_text = StringProperty("")
@@ -1044,7 +1044,7 @@ class ItemsScreen(Screen):
         elif inventory is None:
             self.message = "Loading your items..."
         elif inventory.private:
-            self.message = "Your Roblox inventory is private, so Rolimons can't see your items."
+            self.message = "Your Roblox inventory is private, so the app can't see your items. Make it public in Roblox's privacy settings."
         else:
             self.message = ""
         if inventory is None or inventory.private:
@@ -1080,6 +1080,18 @@ class ItemsScreen(Screen):
         hidden = len(t.holdings) - self.MAX_ROWS
         if hidden > 0:
             box.add_widget(Factory.Muted(text=f"and {hidden:,} more items (lower value)", halign="center"))
+        untracked = getattr(app, "untracked_items", None) or []
+        if untracked:
+            box.add_widget(Factory.FieldLabel(text="NOT ON ROLIMONS (NOT IN THE TOTALS)"))
+            for item in untracked[:50]:
+                parts = [f"Roblox avg price {item.roblox_price:,}" if item.roblox_price else "No Roblox price yet"]
+                if item.copies > 1:
+                    parts.insert(0, f"{item.copies} copies")
+                if item.on_hold:
+                    parts.append(f"{item.on_hold} on hold")
+                box.add_widget(ItemRow(thumb=app.thumb_source(item.asset_id), name=item.name,
+                                       value="  ·  ".join(parts)))
+                ids.append(item.asset_id)
         app.request_thumbs(ids)
 
     def refresh_chart(self, t):
@@ -1981,14 +1993,14 @@ class PickerScreen(Screen):
         self.ids.results.add_widget(Factory.Muted(text=text, halign="center", height=dp(40)))
 
     def search(self, *_):
-        """Offers: only items in your Rolimons inventory (all of them until you type). Wants: any item."""
+        """Offers: only items in your Roblox inventory (all of them until you type). Wants: any item."""
         app = App.get_running_app()
         box = self.ids.results
         box.clear_widgets()
         q = self.ids.search.text.strip().lower()
         owned = app.owned_counts() if self.side == "offer" else None
         if self.side == "offer" and owned is None:
-            self._note("Your Rolimons inventory isn't available (not loaded yet, or private), so this searches "
+            self._note("Your inventory isn't available (not loaded yet, or private), so this searches "
                        "all items.")
         if not q and owned is None:
             if self.side != "offer":
@@ -2070,7 +2082,7 @@ class EditScreen(Screen):
             if not ids:
                 box.add_widget(Label(text="Nothing added yet.", color=(0.55, 0.58, 0.64, 1),
                                      size_hint_y=None, height=36, font_size="14sp"))
-        self.ids.owned_hint.text = ("Highlighted items aren't in your Rolimons inventory, so this ad will be skipped."
+        self.ids.owned_hint.text = ("Highlighted items aren't in your Roblox inventory, so this ad will be skipped."
                                     if missing else "")
         self.refresh_summary()
 
@@ -2588,6 +2600,7 @@ class RoliApp(App):
         if info and info.player_id and info.player_id != self.cfg.roblox_user_id:
             self.cfg.roblox_user_id = info.player_id
             self.inventory = None
+            self.untracked_items = None
             self.persist()
             droid.push_social_alerts(self.cfg)  # follower alerts watch this account
             threading.Thread(target=self._load_inventory, daemon=True).start()
@@ -2716,7 +2729,7 @@ class RoliApp(App):
             self.sm.get_screen("item").refresh()
 
     def owned_counts(self) -> dict[int, int] | None:
-        """Item ID -> copies you own, or None when your Rolimons inventory isn't known (or is private)."""
+        """Item ID -> copies you own, or None when your inventory isn't known (or is private)."""
         if self.inventory is None or self.inventory.private:
             return None
         return self.inventory.counts
@@ -2761,6 +2774,7 @@ class RoliApp(App):
         def work():
             session = requests.Session()
             self._load_inventory()
+            self._load_untracked(user_id)
             try:
                 history, status = fetch_history(session, user_id), ""
             except Exception as e:
@@ -2773,6 +2787,40 @@ class RoliApp(App):
                 prices = None
             self._history_ready(history, status, prices)
         threading.Thread(target=work, daemon=True).start()
+
+    def _load_untracked(self, user_id: int):
+        """With "Read my trades directly": your limiteds that Rolimons doesn't track (Roblox's public inventory
+        can leave some out too), from your signed-in trade inventory. Shown apart, not in totals."""
+        if not (self.cfg.app.direct_trades and droid.RobloxDirect.signed_in()):
+            self._untracked_ready(None)
+            return
+        pages, cursor = [], ""
+        try:
+            for _ in range(40):
+                status, body = droid.RobloxDirect.fetch("tradable", str(user_id), cursor)
+                if status != 200:
+                    break
+                page = json.loads(body)
+                pages.append(page)
+                cursor = page.get("nextPageCursor") or ""
+                if not cursor:
+                    break
+        except Exception as e:
+            log.warning("Couldn't load your tradable items: %s", e)
+        catalog = self.catalog
+        if not catalog:  # can't tell what Rolimons tracks yet: try again next time the Items tab loads
+            self._portfolio_at = 0.0
+            self._untracked_ready(None)
+            return
+        items = parse_tradable(pages) if pages else None
+        self._untracked_ready(None if items is None else
+                              [t for t in items if not (catalog and catalog.get(t.asset_id))])
+
+    @mainthread
+    def _untracked_ready(self, items):
+        self.untracked_items = items
+        if self.sm.current == "items":
+            self.sm.get_screen("items").refresh()
 
     @mainthread
     def _history_ready(self, history, status: str, prices=None):
